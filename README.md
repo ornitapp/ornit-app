@@ -168,5 +168,7 @@ ORNIT will never ask for a seed phrase or a private key.
 ## License
 
 ORNIT is free software under the [GNU AGPL-3.0](LICENSE) or any later version: if you run a modified version as a
-service, you must offer its users the source code of your changes. The JavaScript package in [`sdk/`](sdk) is under
-the same license.
+service, you must offer its users the source code of your changes.
+
+The JavaScript package, meaning everything in [`sdk/`](sdk) and [`public/sdk/`](public/sdk), is under the
+[MIT license](sdk/LICENSE) instead, so you can use it in any agent, open or closed.

@@ -76,4 +76,4 @@ An alert can arrive twice. Use `event.id` to skip repeats.
 
 ## License
 
-GNU AGPL-3.0 or any later version.
+[MIT](LICENSE)

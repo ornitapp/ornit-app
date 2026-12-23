@@ -7,4 +7,3 @@ next-env.d.ts
 .data
 !.env.example
 sdk/dist
-sdk/LICENSE
