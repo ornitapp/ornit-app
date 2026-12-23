@@ -1,5 +1,5 @@
 'use client';
-// Wallet browser (EIP-6963, dengan window.ethereum sebagai cadangan).
+// Browser wallets (EIP-6963, with window.ethereum as a fallback).
 import { toHex } from 'viem';
 
 type Provider = { request: (a: { method: string; params?: unknown[] }) => Promise<unknown> };

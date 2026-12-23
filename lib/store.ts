@@ -1,5 +1,5 @@
 'use client';
-// Guard buatan pengunjung demo, disimpan di browser saja. Diganti API saat backend ada.
+// Guards made by demo visitors, kept in the browser only. Real guards live in lib/server.
 import { useSyncExternalStore } from 'react';
 import { guards as seeded, type Guard } from './demo';
 
@@ -7,7 +7,7 @@ const KEY = 'demo-guards-v1';
 const NONE: Guard[] = [];
 let raw: string | null = null;
 let cache = NONE;
-let memory: string | null = null; // cadangan bila penyimpanan diblokir
+let memory: string | null = null; // fallback when storage is blocked
 const listeners = new Set<() => void>();
 
 function read(): Guard[] {
@@ -31,7 +31,7 @@ const subscribe = (l: () => void) => {
 };
 
 const subscribeNothing = () => () => {};
-/** false saat render server, supaya guard lokal tidak keburu dianggap hilang. */
+/** false during server rendering, so a local guard is not taken for missing too early. */
 export const useReady = () => useSyncExternalStore(subscribeNothing, () => true, () => false);
 
 export function useGuards() {

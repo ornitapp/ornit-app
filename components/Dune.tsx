@@ -7,7 +7,7 @@ uniform vec2 u_res;uniform float u_t;uniform vec2 u_view;uniform vec3 u_p;unifor
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-// Butir pasir yang tertiup dari punggung bukit
+// Grains of sand blown off the ridge
 float spray(float d,float k){
  if(d>0.)return 0.;
  vec2 g=gl_FragCoord.xy/u_res.y*330.-vec2(u_t*38.,u_t*9.+sin(gl_FragCoord.x/u_res.y*9.+u_t)*4.);
@@ -18,17 +18,17 @@ void main(){
  float y=u_view.x+(1.-uv.y)*(u_view.y-u_view.x);
  float x=(uv.x-.5)*clamp(u_res.x/u_res.y/1.5,.62,1.12);
  float ax=abs(x),t=u_t*.35;
- // Penunjuk: cahaya di langit, dan pasir yang naik ke arahnya
+ // Pointer: light in the sky, and sand rising towards it
  float px=(u_p.x-.5)*clamp(u_res.x/u_res.y/1.5,.62,1.12),py=u_view.x+u_p.y*(u_view.y-u_view.x);
  float lift=exp(-pow((x-px)/.17,2.))*u_p.z;
- // u_s.x: posisi scroll, u_s.y: kecepatannya
+ // u_s.x: scroll position, u_s.y: its speed
  float gust=u_s.y,wind=min(1.,lift+gust*.8);
  vec3 sky=mix(vec3(.945,.92,.895),vec3(.60,.585,.76),smoothstep(.12,.74,length(vec2(x*1.45,(y-.2)*1.5))));
  float w=noise(vec2(x*3.+t*.15,y*4.));
  sky=mix(sky,vec3(.95,.74,.83),exp(-pow((y-.30-.03*w)/.075,2.))*(.45+.5*w));
  sky=mix(sky,vec3(.92,.56,.43),exp(-pow((y-.405)/.05,2.))*smoothstep(.2,.52,ax)*.85);
  sky+=vec3(.20,.10,.08)*u_p.z*exp(-(pow((x-px)/.16,2.)+pow((y-py)/.12,2.)));
- // Bukit belakang
+ // Back dune
  float h1=.335+.33*x*x+.013*sin(x*8.5+t)+.009*sin(x*14.-t*.8)-.055*lift-.11*u_s.x+gust*.016*sin(x*22.-u_t*5.);
  float d1=y-h1;
  float m1=smoothstep(-.012-ax*.06,.014+ax*.03,d1);
@@ -38,7 +38,7 @@ void main(){
  vec3 c1=rim*exp(-max(d1,0.)*k)*1.02+vec3(.018,.010,.008);
  vec3 col=mix(sky,c1,m1);
  col=mix(col,vec3(1.,.80,.80),spray(d1,wind)*.75);
- // Bukit depan
+ // Front dune
  float h2=.705-.52*x*x+.012*sin(x*6.-t*1.1)+.007*sin(x*11.+t*.7)-.085*lift-.30*u_s.x+gust*.024*sin(x*17.+u_t*6.);
  float d2=y-h2;
  float m2=smoothstep(-.012,.016,d2);
@@ -47,7 +47,7 @@ void main(){
  col=mix(col,c2,m2);
  col+=col*lift*.7*max(m1,m2);
  col=mix(col,vec3(1.,.72,.62),spray(d2,wind)*.9);
- // Butiran pasir
+ // Sand grain
  float l=dot(col,vec3(.33));
  float g=hash(floor(gl_FragCoord.xy/1.5)+floor(u_t*6.)*.37);
  float s=hash(floor(gl_FragCoord.xy/2.));
@@ -60,7 +60,7 @@ void main(){
 
 const GLYPHS = '0123456789abcdef##xx000888';
 
-/** view: potongan adegan yang tampil, 0 = atas langit, 1 = hitam di bawah. */
+/** view: the part of the scene to show, 0 = top of the sky, 1 = black at the bottom. */
 export function Dune({ view = [0, 1], glyphs = true }: { view?: [number, number]; glyphs?: boolean }) {
   const glRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLCanvasElement>(null);
@@ -88,7 +88,7 @@ export function Dune({ view = [0, 1], glyphs = true }: { view?: [number, number]
         gl.enableVertexAttribArray(0);
         gl.bindAttribLocation(program, 0, 'a');
         gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
-      } else program = null; // latar CSS tetap tampil
+      } else program = null; // the CSS background stays visible
     }
 
     const text = textRef.current;
@@ -146,9 +146,9 @@ export function Dune({ view = [0, 1], glyphs = true }: { view?: [number, number]
     let frame = 0, last = 0, visible = false;
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop);
-      if (now - last < 33) return; // 30 fps cukup untuk gerak sepelan ini
+      if (now - last < 33) return; // 30 fps is enough for motion this slow
       last = now;
-      // 0 saat adegan pas di layar, 1 saat sudah lewat ke atas, -1 saat baru akan masuk dari bawah.
+      // 0 when the scene fills the screen, 1 once it has left at the top, -1 just before it enters from below.
       const goal = Math.max(-1, Math.min(1, -box.getBoundingClientRect().top / h));
       const before = slide;
       slide += (goal - slide) * 0.22;
@@ -172,7 +172,7 @@ export function Dune({ view = [0, 1], glyphs = true }: { view?: [number, number]
       const x = e.clientX - r.left, y = e.clientY - r.top;
       if (x < 0 || y < 0 || x > w || y > h) { aim.z = 0; return; }
       aim.x = x / w; aim.y = y / h; aim.z = 1;
-      // Karakter menyala di jejak penunjuk, lalu pudar oleh pergantian acak.
+      // Characters light up along the pointer's trail, then fade as they change at random.
       for (let n = 0; n < 5; n++) {
         const cx = Math.floor(x / cellW + (Math.random() - 0.5) * 9), cy = Math.floor(y / cellH + (Math.random() - 0.5) * 5);
         const i = cy * cols + cx;

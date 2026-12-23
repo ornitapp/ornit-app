@@ -1,5 +1,5 @@
 'use client';
-// Tautan X, GitHub, dan CA dari /admin, dibagikan ke semua halaman lewat layout utama.
+// X link, GitHub link and contract address from /admin, shared with every page through the root layout.
 import { createContext, use, useEffect, useState } from 'react';
 import type { Site } from '@/lib/server/site';
 

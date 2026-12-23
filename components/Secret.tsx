@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 
-/** Nilai rahasia yang hanya tampil sekali. */
+/** A secret value that is shown only once. */
 export function Secret({ name, value }: { name: string; value: string }) {
   const [said, setSaid] = useState<{ value: string; text: string } | null>(null);
   const say = (text: string) => setSaid({ value, text });

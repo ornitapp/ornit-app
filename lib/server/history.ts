@@ -1,4 +1,4 @@
-// Riwayat lengkap satu guard: halaman, filter, dan CSV.
+// The full history of one guard: pages, filters and CSV.
 import { describe } from './chain.ts';
 import { query, type Row } from './db.ts';
 
@@ -8,7 +8,7 @@ export type Filter = { show: 'checks' | 'actions'; only: string; period: keyof t
 export const PAGE = 25;
 
 type Params = Record<string, string | string[] | undefined>;
-/** Nilai yang tidak dikenal kembali ke bawaan, jadi alamat yang salah tetap terbuka. */
+/** Unknown values fall back to the default, so a wrong address still opens. */
 export function parseFilter(p: Params): Filter & { page: number } {
   const show = p.show === 'actions' ? 'actions' : 'checks';
   const only = typeof p.only === 'string' && (SHOWS[show] as readonly string[]).includes(p.only) ? p.only : 'all';
@@ -53,7 +53,7 @@ export async function history(guardId: string, f: Filter & { page: number }): Pr
   };
 }
 
-/** Tanda kutip ganda, dan awalan yang dibaca Excel sebagai rumus dinetralkan: alasan ditulis oleh agent. */
+/** Doubles the quotes and defuses prefixes Excel reads as a formula: reasons are written by the agent. */
 export function csvCell(v: unknown): string {
   if (typeof v === 'number') return String(v);
   const s = String(v ?? '');
@@ -67,7 +67,7 @@ const line = (show: Filter['show'], r: Row) => (show === 'checks'
   ? [stamp(r.at), r.id, describe(r.action), target(r.action), r.usd, r.decision, r.rules.join(' '), r.problem, r.message, r.reason, r.ai.step ? `failed: ${r.ai.step}` : r.ai.status, r.ai.model, r.ai.receiptId ?? r.ai.generation, r.test ? 'yes' : 'no']
   : [stamp(r.at), r.tx_hash.startsWith('0x') ? r.tx_hash : '', r.what, r.usd, r.label, r.check_id, r.decision, r.reason]).map(csvCell).join(',');
 
-/** Dari yang terlama, dibaca bertahap agar riwayat panjang tidak memenuhi memori. */
+/** Oldest first, read in steps so a long history does not fill the memory. */
 export async function* csv(guardId: string, f: Filter, batch = 1000) {
   const { cols, from, order } = FROM[f.show];
   const w = where(guardId, f);

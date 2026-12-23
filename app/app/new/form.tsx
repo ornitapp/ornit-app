@@ -26,7 +26,7 @@ export function NewGuard({ agents, assets }: { agents: Choice[]; assets: string[
         const account = (await accountsOf(w).catch(() => [])).find((a) => a.toLowerCase() === wallet.toLowerCase());
         if (account) { await finish(limits, proof.message, await sign(w, account, proof.message)); return; }
       }
-      setManual({ message: proof.message, limits }); // Wallet agent sering tidak ada di browser.
+      setManual({ message: proof.message, limits }); // The agent's wallet is often not in the browser.
     } catch (e) { setError(walletError(e)); } finally { setBusy(false); }
   };
   return (

@@ -1,4 +1,4 @@
-// Awal yang sama untuk /check dan /decide: key, guard, batas permintaan, dan isi JSON.
+// The shared start of /check and /decide: key, guard, rate limit and JSON body.
 import { keyFrom } from './auth.ts';
 import { query } from './db.ts';
 import { ApiError } from './errors.ts';

@@ -1,4 +1,4 @@
-// Data untuk tampilan, dalam bentuk yang sama dengan demo.
+// Data for the interface, in the same shape as the demo.
 import type { Agent, Entry, Guard } from '../demo.ts';
 import { query } from './db.ts';
 import { APPROVAL_MS, expire, GUARD, type GuardRow } from './guard.ts';
@@ -9,7 +9,7 @@ export type LiveGuard = Guard & { publicId: string | null; readAt: string; check
 export type LiveAgent = Agent & { id: string; versionId: string; keys: { id: string; hint: string; since: string; test: boolean }[]; guards: { id: string; since: string }[] };
 
 export type WaitingRow = { id: string; guardId: string; agent: string; what: string; target: string | null; usd: number; reason: string | null; until: string };
-/** Yang menunggu jawaban pemilik, dari yang paling dekat batas waktunya. */
+/** Requests waiting for the owner, the one that runs out soonest first. */
 export async function waitingFor(accountId: string, guardId?: string): Promise<WaitingRow[]> {
   await expire();
   const { describe } = await import('./chain.ts');
@@ -17,7 +17,7 @@ export async function waitingFor(accountId: string, guardId?: string): Promise<W
     where c.approval = 'waiting' and a.account_id = $1 and ($2::text is null or g.id = $2) order by c.created_at limit 100`, [accountId, guardId ?? null]);
   return rows.map((r) => ({
     id: r.id, guardId: r.guard_id, agent: `${r.name} ${r.label}`, what: describe(r.action), usd: r.usd, reason: r.reason, until: stamp(new Date(new Date(r.created_at).getTime() + APPROVAL_MS)).slice(11),
-    // Alamat ditulis utuh: ini yang harus diperiksa sebelum menyetujui.
+    // The address is written in full: it is what must be checked before approving.
     target: r.action.action === 'payment' ? `to ${r.action.to}` : r.action.action === 'contract-call' ? `${r.action.contract} function ${r.action.selector ?? 'not given'}, ${r.action.valueEth ?? 0} ETH` : null,
   }));
 }
@@ -26,7 +26,7 @@ async function toGuard(g: GuardRow): Promise<Guard> {
   const entries = await query(`select a.tx_hash, a.what, a.label, a.at, c.reason, c.decision, c.ai->>'status' as ai from actions a left join checks c on c.id = a.check_id where a.guard_id = $1 order by a.at desc, a.id desc`, [g.id]);
   return {
     id: g.id, agent: g.agent, version: g.version, wallet: g.wallet, limits: g.limits, since: stamp(g.started_at).slice(0, 10),
-    // Jam dihitung sampai pembacaan terakhir, bukan sampai sekarang.
+    // Hours are counted up to the last read, not up to now.
     hours: Math.max(0, Math.floor((new Date(g.read_at).getTime() - new Date(g.started_at).getTime()) / 3600e3)),
     status: g.stopped_at ? 'Stopped' : 'Running',
     entries: entries.map((e): Entry => ({ time: stamp(e.at), what: e.what, label: e.label, reason: e.reason, answer: e.decision ?? null, tx: e.tx_hash, ...(e.ai === 'seen' ? { seen: true } : {}) })),

@@ -73,3 +73,7 @@ const event = JSON.parse(body); // event.event is check.blocked, approval.needed
 ```
 
 An alert can arrive twice. Use `event.id` to skip repeats.
+
+## License
+
+GNU AGPL-3.0 or any later version.

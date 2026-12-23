@@ -1,4 +1,4 @@
-// ORNIT memanggil model lewat OpenRouter, membaca keputusannya, lalu memeriksanya seperti /check.
+// ORNIT calls the model through OpenRouter, reads its decision, then checks it like /check does.
 import { after } from 'next/server';
 import { flushQuietly } from '@/lib/server/alerts';
 import { check, checkTest, dailyRoom } from '@/lib/server/guard';
@@ -12,7 +12,7 @@ export const POST = (request: Request, { params }: { params: Promise<{ id: strin
   const { key, guard } = await openGuard(request, (await params).id);
   const secret = openRouterKey(request);
   const question = parseQuestion(await readBody(request));
-  await dailyRoom(guard.id, key.test); // sebelum memakai kredit OpenRouter pemilik
+  await dailyRoom(guard.id, key.test); // before spending the owner's OpenRouter credit
   const { action, text, ai } = await askOpenRouter(question, secret);
   if (!action) return Response.json({ action: null, text, answer: null });
   if (!key.test) after(flushQuietly);

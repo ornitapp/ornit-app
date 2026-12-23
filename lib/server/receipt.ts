@@ -1,19 +1,19 @@
-// Memeriksa receipt private AI dari Phala (gateway RedPill): enclave, rilis, tanda tangan, balasan, umur, dan keputusannya.
+// Verifies private AI receipts from Phala (the RedPill gateway): enclave, release, signature, reply, age and decision.
 import { randomBytes } from 'node:crypto';
 import { checkResponseBodyHash, findEvent, hashBody, verifyComposeMeasurement, verifyQuote, verifyReceipt, verifyReportBinding, type AttestationReport, type ReceiptEnvelope, type WorkloadKeyset } from '@phala/aci-verifier';
 import type { Action, ReceiptStep } from '../engine.ts';
 import { Unavailable } from './errors.ts';
 
 export type AiInput = { provider: 'phala'; receipt: ReceiptEnvelope; reply: string };
-/** Jawaban yang dilihat ORNIT sendiri, tanpa tanda tangan penyedia. */
+/** An answer ORNIT saw itself, without the provider's signature. */
 export type SeenAi = { status: 'seen'; provider: 'openrouter'; model: string; generation: string | null; replyHash: string };
 export type AiResult =
   | { status: 'verified'; receiptId: string; provider: 'phala'; model: string | null; release: string; replyHash: string }
   | { status: 'failed'; step: ReceiptStep; receiptId?: string };
 
 const GATEWAY = 'https://api.redpill.ai';
-// sha256(app_compose.json) dari rilis GitHub Dstack-TEE/private-ai-gateway, dihitung ulang 23 Des 2026.
-// Tambah hash baru di sini setiap ada rilis gateway-stable, sebelum rilis itu berjalan.
+// sha256(app_compose.json) of the Dstack-TEE/private-ai-gateway GitHub releases, recomputed on 23 Dec 2026.
+// Add the new hash here for every gateway-stable release, before that release goes live.
 const RELEASES: Record<string, string> = {
   '13af36ec0cfa0862bed46d765e7a0a9e2a77e18e91f084922677b250cb146641': 'gateway-stable-2026-12-19',
   '0acd86e35af49e92375f05529ca28378819183f94e08cd107218b86c9ff3ce8a': 'gateway-stable-2026-12-28',
@@ -44,12 +44,12 @@ async function attest() {
   attested.set(binding.workloadKeysetDigest!, { keyset: binding.keyset!, release });
 }
 
-/** Keyset yang terbukti berasal dari enclave dengan rilis yang sudah ditinjau. */
+/** A keyset proven to come from an enclave running a reviewed release. */
 export async function resolveKeyset(digest: string): Promise<Attested | null> {
   const now = Date.now();
   for (const [d, a] of attested) if (a.keyset.not_after * 1000 < now) attested.delete(d);
   if (!attested.has(digest) && now - refreshedAt > 30_000) {
-    // Gateway punya beberapa instance dengan keyset berbeda, jadi ambil tiga laporan sekaligus.
+    // The gateway has several instances with different keysets, so fetch three reports at once.
     refreshing ??= Promise.allSettled([attest(), attest(), attest()]).then((all) => {
       if (all.every((r) => r.status === 'rejected')) throw (all[0] as PromiseRejectedResult).reason;
       refreshedAt = Date.now();
@@ -61,7 +61,7 @@ export async function resolveKeyset(digest: string): Promise<Attested | null> {
 
 type Decided = Record<string, unknown> & { action: string };
 
-/** Objek JSON pertama dengan `action` di pesan model. */
+/** The first JSON object with an `action` in the model's message. */
 export function findDecision(text: string): Decided | null {
   for (let start = text.indexOf('{'); start >= 0; start = text.indexOf('{', start + 1)) {
     for (let end = text.indexOf('}', start), tries = 0; end >= 0 && tries < 20; end = text.indexOf('}', end + 1), tries++) {
@@ -94,7 +94,7 @@ export async function verifyAi(ai: AiInput, action: Action, resolve = resolveKey
   try { checked = await verifyReceipt(ai.receipt, known.keyset, digest as string); } catch { return fail('signature'); }
   const p = checked.payload;
   if (!checked.ok || !p || typeof p.receipt_id !== 'string') return fail('signature');
-  const id = p.receipt_id; // Baru dipercaya setelah tanda tangannya cocok.
+  const id = p.receipt_id; // Trusted only once its signature matches.
 
   const upstream = findEvent(p, 'upstream.verified');
   if (upstream?.result !== 'verified') return fail('attestation', id);

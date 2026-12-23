@@ -80,7 +80,7 @@ export const startGuard = async (rawLimits: unknown, message: string, signature:
   if (!(await query('select 1 from versions v join agents a on a.id = v.agent_id where v.id = $1 and a.account_id = $2', [versionId, account.id])).length) throw new ApiError(404, 'not_found', 'Agent not found.');
   const market = await getMarket();
   const limits = parseLimits(rawLimits, new Set(market.bySymbol.keys()));
-  // Agent yang memegang wallet login bisa masuk ke sini dan menyetujui permintaannya sendiri.
+  // An agent that holds the sign-in wallet could sign in here and approve its own requests.
   if (limits.approval && wallet === account.wallet) throw new ApiError(422, 'invalid', 'To approve actions yourself, the agent needs its own wallet, not the one you sign in with.');
   if ((await query('select 1 from guards where wallet = $1 and stopped_at is null', [wallet])).length) throw new ApiError(409, 'conflict', 'This wallet already has a running guard. Stop it first.');
   if (!(await signedBy(wallet, message, String(signature)))) throw new ApiError(422, 'invalid', 'This signature was not made by that wallet.');
@@ -101,7 +101,7 @@ export const readNow = async (guardId: string) => attempt(async () => {
 });
 export const stopGuard = async (guardId: string) => attempt(async () => {
   const g = await owned(guardId);
-  // Baca sekali lagi agar aksi terakhir masuk catatan. Bila chain tidak terbaca, guard tetap dihentikan.
+  // Read once more so the last actions are recorded. If the chain can't be read, the guard still stops.
   after(flushQuietly);
   if (!g.stopped_at) await sync(g).catch((e) => console.error('last read', (e as Error).message));
   await query('update guards set stopped_at = now() where id = $1 and stopped_at is null', [g.id]);
@@ -117,7 +117,7 @@ export const shareGuard = async (guardId: string, on: boolean) => attempt(async 
   return {};
 });
 
-/** Menyetujui atau menolak satu permintaan yang menunggu. */
+/** Approves or declines one waiting request. */
 export const answerCheck = async (guardId: string, checkId: string, approve: boolean) => attempt(async () => {
   const g = await owned(guardId);
   after(flushQuietly);

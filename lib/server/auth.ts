@@ -1,4 +1,4 @@
-// Login dengan wallet (Sign-In with Ethereum) dan sesi di cookie HttpOnly.
+// Wallet sign-in (Sign-In with Ethereum) and the session in an HttpOnly cookie.
 import { createHash, randomBytes } from 'node:crypto';
 import { cookies, headers } from 'next/headers.js';
 import { recoverMessageAddress, type Address, type Hex } from 'viem';
@@ -18,10 +18,10 @@ export async function newNonce() {
   await query('insert into nonces values ($1, $2)', [nonce, new Date(Date.now() + 10 * 60_000)]);
   return nonce;
 }
-/** Setiap nonce hanya berlaku sekali. */
+/** Each nonce works only once. */
 export const useNonce = async (nonce: string) => (await query('delete from nonces where nonce = $1 and expires_at > now() returning nonce', [nonce])).length === 1;
 
-/** Tanda tangan wallet biasa diperiksa di sini; smart wallet lewat kontraknya di chain. */
+/** Signatures of ordinary wallets are checked here; smart wallets through their contract on the chain. */
 export async function signedBy(address: string, message: string, signature: string) {
   if (!/^0x[0-9a-fA-F]+$/.test(signature) || signature.length > 20_000) return false;
   try { if ((await recoverMessageAddress({ message, signature: signature as Hex })).toLowerCase() === address.toLowerCase()) return true; } catch {}
@@ -54,7 +54,7 @@ export async function getAccount(): Promise<{ id: string; wallet: string } | nul
   return a ?? null;
 }
 
-/** Pemilik key agent, dari header Authorization. */
+/** The owner of the agent key, from the Authorization header. */
 export async function keyFrom(request: Request) {
   const token = request.headers.get('authorization')?.match(/^Bearer (\S{20,100})$/)?.[1];
   const [key] = token ? await query<{ id: string; agent_id: string; test: boolean }>('select id, agent_id, test from agent_keys where key_hash = $1 and revoked_at is null', [sha256(token)]) : [];

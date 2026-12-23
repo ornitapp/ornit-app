@@ -7,7 +7,7 @@ import { findDecision, sameDecision } from '../../lib/server/receipt.ts';
 const TO = '0x' + 'bb'.repeat(20);
 const allow = { checkId: 'c', test: false, decision: 'allow', rules: [], problem: null, message: 'ok', ai: { status: 'verified' }, referencePrice: null, account: null };
 const reply = (content: string) => JSON.stringify({ choices: [{ message: { content } }] });
-/** Gateway dan ORNIT palsu; mencatat isi permintaan ke /check. */
+/** A fake gateway and a fake ORNIT; records the request bodies sent to /check. */
 function fake(content: string, answers: (() => Response)[]) {
   const sent: any[] = [];
   const f = (async (url: string, init: RequestInit) => {

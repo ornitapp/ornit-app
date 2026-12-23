@@ -1,5 +1,5 @@
-// Notifikasi webhook. Kejadian ditulis ke tabel `deliveries` dalam transaksi yang sama dengan catatannya,
-// lalu dikirim setelah jawaban selesai. Yang gagal dicoba lagi saat cron atau check berikutnya.
+// Webhook alerts. Events are written to the `deliveries` table in the same transaction as the record they are about,
+// then sent once the answer is done. Failed ones are tried again at the next cron run or check.
 import { createHmac, randomBytes } from 'node:crypto';
 import { lookup as resolveDns, type LookupAddress } from 'node:dns';
 import { request as httpRequest } from 'node:http';
@@ -12,8 +12,8 @@ export type EventName = 'check.blocked' | 'approval.needed' | 'action.flagged' |
 const newId = () => randomBytes(9).toString('base64url');
 export const newSecret = () => `whsec_${randomBytes(24).toString('base64url')}`;
 
-// ---- tujuan yang aman
-/** Alamat lokal hanya untuk mencoba di komputer sendiri, tidak pernah bersama DATABASE_URL. */
+// ---- safe destinations
+/** Local addresses are only for trying things on your own computer, never together with DATABASE_URL. */
 const localAllowed = () => !process.env.DATABASE_URL && (process.env.NODE_ENV === 'development' || process.env.WEBHOOK_ALLOW_LOCAL === '1');
 
 const closed = new BlockList();
@@ -21,7 +21,7 @@ for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], 
 const openV6 = new BlockList();
 openV6.addSubnet('2000::', 3, 'ipv6');
 for (const [net, bits] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]] as const) closed.addSubnet(net, bits, 'ipv6');
-/** Hanya alamat internet umum. IPv6 di luar 2000::/3 (loopback, lokal, IPv4 terbungkus) ditolak. */
+/** Public internet addresses only. IPv6 outside 2000::/3 (loopback, local, wrapped IPv4) is refused. */
 export const isPublicIp = (ip: string) => {
   const v = isIP(ip);
   return v === 4 ? !closed.check(ip, 'ipv4') : v === 6 ? openV6.check(ip, 'ipv6') && !closed.check(ip, 'ipv6') : false;
@@ -42,7 +42,7 @@ export function parseTarget(raw: unknown): string {
 }
 
 type Sent = { ok: boolean; status: string };
-/** IP diperiksa di dalam lookup koneksi itu sendiri, jadi DNS tidak bisa berganti di antaranya. Redirect tidak diikuti. */
+/** The IP is checked inside the connection's own lookup, so DNS can't change in between. Redirects are not followed. */
 export function post(target: string, body: string, headers: Record<string, string>): Promise<Sent> {
   return new Promise((done) => {
     let u: URL;
@@ -67,9 +67,9 @@ export function post(target: string, body: string, headers: Record<string, strin
 export const signatureFor = (secret: string, body: string, t = Math.floor(Date.now() / 1000)) =>
   `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
 
-// ---- antrean
+// ---- queue
 type About = { id: string; account_id: string; agent: string; version: string; wallet: string };
-/** Menaruh satu kejadian di antrean bila pemilik guard memintanya. */
+/** Queues one event if the guard's owner asked for it. */
 export async function enqueue(q: Query, g: About, event: Exclude<EventName, 'test'>, text: string, data: Row) {
   const id = newId();
   const payload = { id, event, at: new Date().toISOString(), text, guard: { id: g.id, agent: g.agent, version: g.version, wallet: g.wallet }, ...data };
@@ -78,7 +78,7 @@ export async function enqueue(q: Query, g: About, event: Exclude<EventName, 'tes
 }
 
 export const MAX_TRIES = 6;
-// Jeda sebelum percobaan berikutnya, dalam menit: 1, 10, 60, 360, 1440.
+// Wait before the next try, in minutes: 1, 10, 60, 360, 1440.
 const WAIT = `(array[1, 10, 60, 360, 1440, 1440])[d.attempts + 1] * interval '1 minute'`;
 const CLAIM = (where: string, limit: number) => `update deliveries d set attempts = d.attempts + 1, next_at = now() + ${WAIT} from webhooks w
   where w.account_id = d.account_id and d.id in (select id from deliveries where ${where} and delivered_at is null and attempts < ${MAX_TRIES} order by next_at limit ${limit} for update skip locked)
@@ -90,7 +90,7 @@ async function send(d: Row): Promise<Sent> {
   await query('update deliveries set status = $2, delivered_at = case when $3 then now() end where id = $1', [d.id, r.status, r.ok]);
   return r;
 }
-/** Mengirim yang sudah waktunya. Aman dipanggil bersamaan: baris yang diambil terkunci dan dijadwal ulang dulu. */
+/** Sends what is due. Safe to call at the same time: rows it takes are locked and rescheduled first. */
 export async function flush(rounds = 3) {
   for (let i = 0; i < rounds; i++) {
     const due = await query(CLAIM('next_at <= now()', 20));
@@ -106,14 +106,14 @@ export async function sendTest(accountId: string): Promise<Sent> {
   if (n >= 5) throw new ApiError(429, 'rate_limited', 'Up to 5 test alerts a minute. Wait a moment.');
   const id = newId();
   const payload = { id, event: 'test', at: new Date().toISOString(), text: 'ORNIT test alert. Your webhook works.' };
-  // Percobaan tidak diulang otomatis: hasilnya langsung terlihat.
+  // A test is not retried: its result shows right away.
   await query(`insert into deliveries (id, account_id, event, payload, attempts) select $1, account_id, 'test', $3, ${MAX_TRIES - 1} from webhooks where account_id = $2`, [id, accountId, JSON.stringify(payload)]);
   const [d] = await query(CLAIM(`id = '${id}'`, 1));
   if (!d) throw new ApiError(422, 'invalid', 'Save an address first.');
   return send(d);
 }
 
-// ---- pengaturan
+// ---- settings
 export type AlertSettings = { url: string; onBlock: boolean; onApproval: boolean; onAction: boolean } | null;
 export type Delivery = { id: string; time: string; text: string; state: 'Delivered' | 'Trying again' | 'Failed'; status: string };
 export async function alertsOf(accountId: string): Promise<{ settings: AlertSettings; deliveries: Delivery[] }> {
@@ -129,7 +129,7 @@ export async function alertsOf(accountId: string): Promise<{ settings: AlertSett
     })),
   };
 }
-/** Menyimpan alamat. Secret dikembalikan hanya saat baru dibuat. */
+/** Saves the address. The secret is returned only when it was just created. */
 export async function saveAlerts(accountId: string, url: string, on: { onBlock: boolean; onApproval: boolean; onAction: boolean }): Promise<string | null> {
   const secret = newSecret();
   const [w] = await query(`insert into webhooks (account_id, url, secret, on_block, on_approval, on_action) values ($1,$2,$3,$4,$5,$6)

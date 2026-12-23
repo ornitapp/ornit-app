@@ -1,7 +1,7 @@
-// Data demo. Semua agent, wallet, dan transaksi di sini karangan.
+// Demo data. Every agent, wallet and transaction here is made up.
 import { badgeFor, type Badge, type Label, type Limits } from './engine';
 
-export type Entry = { time: string; what: string; label: Label; reason: string | null; answer: 'allow' | 'block' | 'wait' | null; tx: string; /** Jawaban AI hanya dilihat ORNIT, tanpa receipt. */ seen?: boolean };
+export type Entry = { time: string; what: string; label: Label; reason: string | null; answer: 'allow' | 'block' | 'wait' | null; tx: string; /** The AI's answer was only seen by ORNIT, without a receipt. */ seen?: boolean };
 export type Guard = {
   id: string; agent: string; version: string; wallet: string; since: string; hours: number;
   status: 'Running' | 'Stopped'; limits: Limits; entries: Entry[]; local?: boolean;

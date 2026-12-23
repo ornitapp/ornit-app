@@ -1,10 +1,10 @@
-// Mesin batas: fungsi murni, dipakai demo di beranda dan API /check.
-// Receipt AI diverifikasi di lib/server/receipt.ts; hasilnya masuk lewat `receipt`.
+// The limits engine: pure functions, used by the demo on the home page and the /check API.
+// AI receipts are verified in lib/server/receipt.ts; the result comes in through `receipt`.
 
 export type TradeLimits = { maxPositionPct: number; maxTradesPerDay: number; maxDailyLossPct: number; assets: string[] };
 export type PaymentLimits = { maxPaymentUsd: number; maxDailyUsd: number; maxPerDay: number; tokens: string[]; recipients: string[] | null };
 export type CallLimits = { contracts: { address: string; selectors: string[] | null }[]; maxValueEth: number; maxPerDay: number };
-/** Kapan pemilik harus menyetujui dulu: trade dan pembayaran di atas nilai ini, atau setiap app call. */
+/** When the owner must approve first: trades and payments above this value, or every app call. */
 export type Approval = { aboveUsd: number | null; calls: boolean };
 export type Limits = { trades: TradeLimits | null; payments: PaymentLimits | null; calls: CallLimits | null; approval?: Approval | null };
 
@@ -16,11 +16,11 @@ export type Action =
 export type ReceiptStep = 'attestation' | 'signature' | 'reply' | 'stale' | 'reused' | 'no-decision' | 'mismatch';
 export type Receipt = { status: 'verified' } | { status: 'failed'; step: ReceiptStep };
 
-/** Keadaan wallet yang dibaca dari chain, bukan laporan agent. */
+/** The wallet's state as read from the chain, not as reported by the agent. */
 export type Account = {
   equityUsd: number;
-  holdings: Record<string, number>; // jumlah token
-  prices: Record<string, number>; // harga sekarang, USD
+  holdings: Record<string, number>; // token amounts
+  prices: Record<string, number>; // current prices, USD
   dayLossPct: number;
   tradesToday: number;
   paymentsToday: number;
@@ -37,7 +37,7 @@ const positive = (n: number) => Number.isFinite(n) && n > 0;
 const stop = (problem: Problem, message: string): Decision => ({ decision: 'block', rules: [], problem, message });
 
 export function evaluate(action: Action, limits: Limits, account: Account, receipt: Receipt): Decision {
-  // Receipt selalu pertama. Jika gagal, batas tidak diperiksa.
+  // The receipt always comes first. If it fails, limits are not checked.
   if (receipt.status === 'failed') return stop('ai-not-verified', `The AI receipt failed at: ${receipt.step}.`);
 
   const rules: string[] = [];
@@ -57,7 +57,7 @@ export function evaluate(action: Action, limits: Limits, account: Account, recei
     if (action.side === 'buy' && cost > (account.holdings.USDG ?? 0)) return stop('not-enough', 'Not enough USDG in the wallet.');
 
     if (account.tradesToday + 1 > l.maxTradesPerDay) rules.push('trades-per-day');
-    // Menjual tetap boleh agar agent bisa mengurangi risiko.
+    // Selling stays allowed so the agent can reduce risk.
     if (action.side === 'buy') {
       if (!l.assets.includes(action.asset)) rules.push('asset-not-allowed');
       if (((held * price + cost) / account.equityUsd) * 100 > l.maxPositionPct) rules.push('position-size');
@@ -90,7 +90,7 @@ export function evaluate(action: Action, limits: Limits, account: Account, recei
   }
 
   if (rules.length) return { decision: 'block', rules, problem: null, message: `Breaks ${rules.length === 1 ? 'one limit' : `${rules.length} limits`}.` };
-  // Hanya aksi yang sudah lolos semua batas yang ditanyakan ke pemilik.
+  // Only actions inside every limit are put to the owner.
   const ask = limits.approval;
   if (ask && (action.action === 'contract-call' ? ask.calls : ask.aboveUsd !== null && usd > ask.aboveUsd))
     return { decision: 'wait', rules, problem: null, message: 'The owner must approve this first.' };
@@ -100,7 +100,7 @@ export function evaluate(action: Action, limits: Limits, account: Account, recei
 export type Label = 'checked' | 'after a block' | 'not approved' | 'not checked' | 'not read';
 export type Badge = 'Trusted' | 'Verified' | 'No badge';
 
-/** Satu aksi yang tidak bersih menggugurkan badge guard itu. Trusted hanya bila setiap jawaban AI punya receipt bertanda tangan. */
+/** One action that is not clean costs the guard its badge. Trusted only when every AI answer has a signed receipt. */
 export function badgeFor(hours: number, labels: Label[], signed = true): Badge {
   if (labels.some((l) => l !== 'checked')) return 'No badge';
   if (signed && hours >= 48 && labels.length >= 10) return 'Trusted';

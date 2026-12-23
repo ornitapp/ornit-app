@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#000000', colorScheme: 'dark' };
 
-// Build tidak membaca database, jadi halaman statis menyusul paling lambat semenit setelahnya.
+// The build does not read the database, so static pages catch up within a minute.
 export const revalidate = 60;
 
 export default async function Layout({ children }: { children: React.ReactNode }) {

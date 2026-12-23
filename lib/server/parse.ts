@@ -1,4 +1,4 @@
-// Memeriksa bentuk data dari luar sebelum dipakai.
+// Checks the shape of outside data before it is used.
 import type { Action, Limits } from '../engine.ts';
 import { ApiError } from './errors.ts';
 import type { Input } from './guard.ts';
@@ -27,7 +27,7 @@ export function parseAction(body: unknown): Action {
   throw bad('action must be trade, payment or contract-call.');
 }
 
-/** Dengan key uji, `ai` boleh kosong. */
+/** With a test key, `ai` may be left out. */
 export function parseCheck(body: unknown, test = false): Input {
   const action = parseAction(body);
 

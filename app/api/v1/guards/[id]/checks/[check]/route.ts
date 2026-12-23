@@ -1,4 +1,4 @@
-// Agent yang mendapat `wait` membaca jawaban pemilik di sini.
+// An agent that got `wait` reads the owner's answer here.
 import { keyFrom } from '@/lib/server/auth';
 import { ApiError } from '@/lib/server/errors';
 import { checkStatus, guardById } from '@/lib/server/guard';

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NOISE = '0123456789abcdef#';
 
-/** Teks yang terurai dari karakter acak, saat muncul dan setiap kali isinya berubah. */
+/** Text that decodes from random characters, when it appears and whenever it changes. */
 export function Decode({ children: text, ms = 700, delay = 0, onView }: { children: string; ms?: number; delay?: number; onView?: boolean }) {
   const [shown, setShown] = useState(text);
   const ref = useRef<HTMLSpanElement>(null);
@@ -17,7 +17,7 @@ export function Decode({ children: text, ms = 700, delay = 0, onView }: { childr
       setShown([...text].map((c, i) => (c === ' ' || i / text.length < done ? c : NOISE[Math.floor(Math.random() * NOISE.length)])).join(''));
     };
     const run = () => { start = performance.now() + delay; timer = setInterval(step, 45); };
-    // onView: baru terurai saat judulnya masuk layar.
+    // onView: decodes only once the heading is on screen.
     const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) { seen.disconnect(); run(); } }, { rootMargin: '0px 0px -8% 0px' });
     if (onView) seen.observe(ref.current!); else run();
     return () => { seen.disconnect(); clearInterval(timer); setShown(text); };
@@ -25,7 +25,7 @@ export function Decode({ children: text, ms = 700, delay = 0, onView }: { childr
   return <><span className="sr">{text}</span><span ref={ref} aria-hidden="true">{shown.length === text.length ? shown : text}</span></>;
 }
 
-/** Memberi data-on saat masuk layar, sekali. Tanpa JS isinya tetap tampil. */
+/** Sets data-on when it enters the screen, once. Without JS the content still shows. */
 export function Stage({ children, className }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,17 +40,17 @@ export function Stage({ children, className }: { children: React.ReactNode; clas
 }
 
 const WINGS = [['#.....#', '.#...#.', '..###..', '...#...'], ['.......', '.##.##.', '#.###.#', '...#...'], ['...#...', '..###..', '.#...#.', '#.....#']];
-// atas (%), ukuran (px), lama terbang (dtk), mulai (dtk), jarak di belakang pemimpin (px)
+// top (%), size (px), flight time (s), start (s), distance behind the leader (px)
 const BIRDS = [
-  // kawanan depan, membentuk V
+  // front flock, in a V
   [17, 35, 26, 0.6, 0], [19.4, 28, 26, 0.6, 34], [14.6, 28, 26, 0.6, 38], [21.8, 28, 26, 0.6, 72], [12.4, 21, 26, 0.6, 78], [24, 21, 26, 0.6, 112],
-  // kawanan jauh, lebih kecil dan lambat
+  // distant flock, smaller and slower
   [9, 14, 44, 3, 0], [10.4, 14, 44, 3, 24], [7.7, 14, 44, 3, 30], [11.6, 14, 44, 3, 52],
-  // penyusul
+  // stragglers
   [15, 28, 30, 13, 0], [17.4, 21, 30, 13, 36], [22, 28, 28, 19, 0], [13, 21, 34, 21, 0],
 ];
 
-/** Kawanan burung piksel yang melintas di langit. */
+/** Flocks of pixel birds crossing the sky. */
 export function Flock() {
   return (
     <div className="flock" aria-hidden="true">

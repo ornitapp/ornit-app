@@ -2,6 +2,7 @@
   "name": "ornit",
   "version": "0.1.0",
   "description": "Ask ORNIT before an AI agent moves money.",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
   "types": "./dist/index.d.ts",

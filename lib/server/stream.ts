@@ -1,4 +1,4 @@
-/** Mengubah potongan teks menjadi isi respons yang dikirim bertahap. */
+/** Turns pieces of text into a response body that is sent in steps. */
 export function streamOf(parts: AsyncGenerator<string>) {
   const encoder = new TextEncoder();
   return new ReadableStream<Uint8Array>({

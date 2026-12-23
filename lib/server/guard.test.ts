@@ -28,7 +28,7 @@ test('reads what a transaction did', () => {
   assert.equal(kind(see({ to: usdg.address, transfers: [move(usdg, W, B, 1), move(usdg, W, R, 1)] })), 'unread');
   assert.equal(see({ to: usdg.address, input: '0x095ea7b3' }), null);
   assert.equal(see({ ok: false }), null);
-  // Token palsu dan transfer bernilai nol dari orang lain tidak boleh mengotori catatan.
+  // Fake tokens and zero-value transfers from others must not pollute the record.
   assert.equal(see({ from: B, transfers: [{ token: B, from: W, to: B, value: 9n }, move(usdg, W, B, 0)] }), null);
 });
 test('matches a transaction to a check within tolerance', () => {
@@ -40,7 +40,7 @@ test('matches a transaction to a check within tolerance', () => {
   assert.ok(sameAction(t(2.09), t(2)) && !sameAction(t(2.2), t(2)));
 });
 
-// ---- alur penuh dengan database, tanpa jaringan
+// ---- the full flow with a database, without a network
 const limits: Limits = { trades: null, calls: null, payments: { maxPaymentUsd: 100, maxDailyUsd: 150, maxPerDay: 5, tokens: ['USDG'], recipients: null } };
 await query("insert into accounts (id, wallet) values ('ac', 'w')");
 await query("insert into agents (id, account_id, name) values ('ag', 'ac', 'Till')");
@@ -81,7 +81,7 @@ test('labels: checked, after a block, not checked, and one check covers one acti
   const after = (await guardById(g.id))!;
   assert.equal(after.read_block, '200');
   assert.equal(after.day_flow_usd, -487);
-  // Pembacaan kedua dari kursor lama tidak boleh menulis dua kali.
+  // A second read from an old cursor must not write twice.
   await save(g, [paid(40)], { block: 300n, at: new Date() }, 5, 413);
   assert.equal((await labels(g.id)).length, 4);
 });
@@ -112,11 +112,11 @@ test('test checks use the limits but count nowhere', async () => {
   const trial = (amount: number, ai: any = null) => checkTest(g, 'ke', { action: { action: 'payment', token: 'USDG', amount, to: B }, reason: null, ai });
   for (let i = 0; i < 4; i++) { const a = await trial(90); assert.deepEqual([a.decision, a.test, a.ai.status], ['allow', true, 'skipped']); }
   assert.deepEqual((await trial(120)).rules, ['payment-size']);
-  // Receipt yang dipakai menguji masih bisa dipakai sungguhan.
+  // A receipt used in a test can still be used for real.
   assert.equal((await trial(10, { provider: 'phala', receipt: {}, reply: 'trial' })).ai.status, 'verified');
   const real = await ask(g.id, 90, 'trial');
   assert.deepEqual([real.decision, real.test, real.account!.paidTodayUsd], ['allow', false, 0]);
-  // Transaksi yang hanya pernah diuji tetap tercatat tidak diperiksa.
+  // A transaction that was only ever tested is still recorded as not checked.
   await save(g, [paid(90), paid(90), paid(120)], { block: 200n, at: new Date() }, 3, 600);
   assert.deepEqual(await labels(g.id), ['checked', 'not checked', 'not checked']);
 });
@@ -146,7 +146,7 @@ test('an answer ORNIT saw itself is checked the same, but never reaches Trusted'
   assert.deepEqual([badgeFor(99, ten), badgeFor(99, ten, false)], ['Trusted', 'Verified']);
 });
 
-// ---- persetujuan pemilik
+// ---- owner approval
 async function asking() {
   const g = await guard();
   await query('update guards set limits = $2 where id = $1', [g.id, JSON.stringify({ ...limits, approval: { aboveUsd: 50, calls: true } })]);
@@ -163,8 +163,8 @@ test('above the amount an action waits, below it does not, and a broken limit st
   const w = await ask(g.id, 60);
   assert.equal(w.decision, 'wait');
   assert.equal((await checkStatus(g, w.checkId, false)).decision, 'wait');
-  await assert.rejects(checkStatus(g, w.checkId, true), { code: 'not_found' }); // key uji
-  // Yang menunggu tidak memakai batas harian: 50 + 90 masih di bawah 150.
+  await assert.rejects(checkStatus(g, w.checkId, true), { code: 'not_found' }); // test key
+  // A waiting request uses none of the daily limit: 50 + 90 is still under 150.
   assert.equal((await ask(g.id, 90)).decision, 'wait');
   const [d] = await query("select payload from deliveries where event = 'approval.needed' order by created_at limit 1");
   assert.match(d.payload.text, /Pay 60 USDG needs your approval/);
@@ -217,7 +217,7 @@ test('a payment sent before the approval, or after a no, is marked not approved'
   await save(g, [paid(60)], { block: 200n, at: new Date() }, 1, 840);
   assert.deepEqual(await labels(g.id), ['not approved']);
   assert.match((await resolve((await guardById(g.id))!, a.checkId, true)).message, /before the owner approved/);
-  // Dikirim dulu, disetujui kemudian, baru wallet dibaca.
+  // Sent first, approved later, and only then is the wallet read.
   const h = await asking();
   const b = await ask(h.id, 60);
   await query("update checks set created_at = created_at - interval '10 minutes' where id = $1", [b.checkId]);
@@ -244,7 +244,7 @@ test('app calls wait only when asked for', async () => {
   assert.deepEqual([true, false].map((c) => evaluate(call, l(c), none, { status: 'verified' }).decision), ['wait', 'allow']);
 });
 
-// ---- akun dan situs
+// ---- account and site
 test('the data copy holds everything of one account and no secrets; deleting needs a fresh signature', async () => {
   const { exportAll, deleteAccount, deleteMessage, accountInfo } = await import('./account.ts');
   const { newNonce } = await import('./auth.ts');

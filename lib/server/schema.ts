@@ -1,5 +1,5 @@
-// Dijalankan setiap kali koneksi dibuka, jadi setiap perintah harus aman diulang.
-// RLS menyala tanpa policy: di Supabase, tabel tidak bisa dibaca lewat API publiknya.
+// Runs every time a connection pool opens, so every statement must be safe to repeat.
+// RLS is on without policies: on Supabase, the tables can't be read through its public API.
 const TABLES = ['nonces', 'accounts', 'sessions', 'agents', 'versions', 'agent_keys', 'guards', 'checks', 'actions', 'webhooks', 'deliveries', 'site', 'admin_sessions', 'admin_tries'];
 
 export const SCHEMA = `

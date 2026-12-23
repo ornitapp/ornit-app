@@ -1,4 +1,4 @@
-// Hasil Server Action: kesalahan yang dikenal menjadi pesan, sisanya dicatat di log.
+// Server Action results: known errors become a message, the rest go to the log.
 import { ApiError } from './errors.ts';
 
 export type Result<T = object> = Promise<({ error: null } & T) | { error: string }>;

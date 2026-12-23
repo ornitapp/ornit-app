@@ -1,4 +1,4 @@
-// Bentuk dari brand/build.py. Simbol memakai gambar ukuran kecil, nama memakai versi untuk latar gelap.
+// Shapes match the files in brand/. The symbol uses the small-size drawing, the wordmark the version for dark backgrounds.
 export function Symbol({ size }: { size: number }) {
   return <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" className="bird"><path fillRule="evenodd" d="M248 118L175.93 54.81A100 100 0 1 0 201.35 170.67Q216 137.79 248 118zM70 126.4a46 46 0 1 1 92 0a46 46 0 1 1 -92 0z" /><circle className="lid" cx="116" cy="126.4" r="48" /></svg>;
 }

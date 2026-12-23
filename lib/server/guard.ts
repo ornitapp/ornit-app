@@ -1,4 +1,4 @@
-// Pembacaan wallet, pencocokan dengan jawaban, dan keputusan /check.
+// Reading wallets, matching transactions to answers, and the /check decision.
 import { randomBytes } from 'node:crypto';
 import { enqueue } from './alerts.ts';
 import { evaluate, type Account, type Action, type Decision, type Label, type Limits } from '../engine.ts';
@@ -11,7 +11,7 @@ export const newId = () => randomBytes(9).toString('base64url');
 export const today = (d = new Date()) => d.toISOString().slice(0, 10);
 const WINDOW_MS = 15 * 60_000;
 const DAILY_CHECKS = 2000;
-/** Pemilik punya satu jam untuk menjawab. Tanpa jawaban berarti tidak. */
+/** The owner has one hour to answer. No answer means no. */
 export const APPROVAL_MS = 60 * 60_000;
 const MAX_WAITING = 10;
 
@@ -24,7 +24,7 @@ export const GUARD = `select g.id, g.version_id, v.agent_id, a.account_id, a.nam
   from guards g join versions v on v.id = g.version_id join agents a on a.id = v.agent_id`;
 export const guardById = async (id: string, q: Query = query) => (await q<GuardRow>(`${GUARD} where g.id = $1`, [id]))[0];
 
-/** Apakah transaksi ini adalah aksi yang diperiksa. */
+/** Whether this transaction is the action that was checked. */
 export function sameAction(seen: Action, asked: Action): boolean {
   if (seen.action === 'trade') return asked.action === 'trade' && seen.side === asked.side && seen.asset === asked.asset && near(seen.quantity, asked.quantity, 0.05);
   if (seen.action === 'payment') return asked.action === 'payment' && seen.token === asked.token && seen.to.toLowerCase() === asked.to.toLowerCase() && near(seen.amount, asked.amount, 0.01);
@@ -37,7 +37,7 @@ async function label(q: Query, guardId: string, s: Seen): Promise<{ label: Label
   const from = s.at.getTime() - WINDOW_MS, to = s.at.getTime() + 5000;
   const asked = await q(`select c.id, c.action, c.decision, c.approval, c.created_at, c.decided_at from checks c where c.guard_id = $1 and not c.test and c.created_at between $2 and $3
     and not exists (select 1 from actions x where x.check_id = c.id) order by c.created_at`, [guardId, new Date(from - APPROVAL_MS), new Date(to)]);
-  // Jawaban berlaku sejak diberikan: untuk persetujuan, sejak pemilik menjawab.
+  // An answer counts from when it was given: for approvals, from when the owner answered.
   const same = asked.filter((c) => sameAction(s.action, c.action))
     .map((c): Row & { late: boolean; t: number } => ({ ...c, late: !!c.approval && (!c.decided_at || new Date(c.decided_at).getTime() > to), t: new Date(c.decided_at ?? c.created_at).getTime() }))
     .filter((c) => c.late || c.t >= from);
@@ -46,7 +46,7 @@ async function label(q: Query, guardId: string, s: Seen): Promise<{ label: Label
   return { label: hit.late || ['declined', 'expired'].includes(hit.approval) ? 'not approved' : hit.decision === 'allow' ? 'checked' : 'after a block', checkId: hit.id };
 }
 
-/** Membaca wallet sampai blok terbaru, memberi label, lalu mengembalikan guard dan saldo terkini. */
+/** Reads the wallet up to the latest block, labels what it finds, and returns the guard and its current balance. */
 export async function sync(g: GuardRow) {
   const [m, to] = await Promise.all([getMarket(), head()]);
   const from = BigInt(g.read_block);
@@ -61,7 +61,7 @@ const FLAG = { 'after a block': 'It was sent after a block.', 'not approved': 'Y
 export async function save(g: GuardRow, seen: Seen[], to: { block: bigint; at: Date }, toNonce: number, equityUsd: number) {
   await tx(async (q) => {
     const [now] = await q('select read_block::text as read_block, stopped_at from guards where id = $1 for update', [g.id]);
-    if (!now || now.stopped_at || now.read_block !== g.read_block) return; // sudah dibaca proses lain, atau dihentikan
+    if (!now || now.stopped_at || now.read_block !== g.read_block) return; // already read by another process, or stopped
     for (const s of seen) {
       if (s.kind === 'flow') continue;
       const { label: l, checkId } = await label(q, g.id, s);
@@ -71,7 +71,7 @@ export async function save(g: GuardRow, seen: Seen[], to: { block: bigint; at: D
         { transaction: { hash: s.hash.startsWith('0x') ? s.hash : null, what: s.what, usd: s.usd, label: l, checkId, at: s.at } });
     }
     const day = today(to.at);
-    // Hari baru: modal awal adalah saldo sekarang, dan arus sebelumnya sudah termasuk di dalamnya.
+    // New day: the starting value is the current balance, which already includes earlier flows.
     const fresh = day !== g.day;
     const flow = seen.reduce((sum, s) => sum + s.flowUsd, 0);
     await q('update guards set read_block = $2, read_nonce = $3, read_at = $4, day = $5, day_start_usd = $6, day_flow_usd = $7 where id = $1',
@@ -79,7 +79,7 @@ export async function save(g: GuardRow, seen: Seen[], to: { block: bigint; at: D
   });
 }
 
-/** Keadaan akun hari ini: transaksi nyata ditambah izin yang belum terlihat di chain. */
+/** The account today: real transactions plus allows not yet seen on the chain. */
 export async function accountFor(q: Query, g: GuardRow, m: Market, holdings: Record<string, number>, equityUsd: number): Promise<Account> {
   const start = `${today()}T00:00:00Z`;
   const done = await q('select kind, usd from actions where guard_id = $1 and at >= $2', [g.id, start]);
@@ -107,7 +107,7 @@ const valueOf = (a: Action, prices: Record<string, number>) =>
   a.action === 'trade' ? a.quantity * (prices[a.asset] ?? 0) : a.action === 'payment' ? a.amount * (a.token === 'USDG' ? 1 : prices[a.token] ?? 0) : 0;
 
 export type Input = { action: Action; reason: string | null; ai: AiInput | null };
-/** Bagian yang membaca dunia luar, dipisah supaya bisa diganti saat pengujian. */
+/** The parts that read the outside world, kept apart so tests can replace them. */
 export const world = { verifyAi: (ai: AiInput, a: Action): Promise<AiResult> => verifyAi(ai, a), sync, market: getMarket };
 
 export async function dailyRoom(guardId: string, test: boolean) {
@@ -117,16 +117,16 @@ export async function dailyRoom(guardId: string, test: boolean) {
 const showAi = (ai: AiResult | SeenAi): Row => (ai.status === 'failed' ? { status: 'failed', step: ai.step }
   : ai.status === 'seen' ? { status: 'seen', provider: ai.provider, model: ai.model, generation: ai.generation }
   : { status: 'verified', provider: ai.provider, model: ai.model, release: ai.release, receiptId: ai.receiptId });
-/** Batas waktu jawaban: bertindak sebelum ini (allow), atau disetujui sebelum ini (wait). */
+/** When an answer runs out: act before this (allow), or approve before this (wait). */
 const expiry = (decision: string, since: Date) => (decision === 'allow' ? new Date(since.getTime() + WINDOW_MS) : decision === 'wait' ? new Date(since.getTime() + APPROVAL_MS) : null);
 const answer = (id: string, test: boolean, d: Decision, ai: Row, a: Action, account: Account | null) => {
   const { prices, ...rest } = account ?? EMPTY;
   return { checkId: id, test, ...d, expiresAt: expiry(d.decision, new Date()), ai, referencePrice: account && a.action === 'trade' ? prices[a.asset] ?? null : null, account: account ? rest : null };
 };
 
-/** Saldo pura-pura untuk key uji: $10.000 USDG, belum ada aksi hari ini, dan 10 unit aset yang dijual. */
+/** Pretend balance for test keys: $10,000 in USDG, nothing done today, and 10 units of the asset being sold. */
 export const TEST_USD = 10_000;
-/** Memakai batas asli, tetapi tidak membaca wallet, tidak memakai receipt, dan tidak dihitung di mana pun. */
+/** Uses the real limits, but reads no wallet, uses up no receipt and counts nowhere. */
 export async function checkTest(g: GuardRow, keyId: string, { action, reason, ai: sent }: Input, seen?: SeenAi) {
   await dailyRoom(g.id, true);
   const [m, ai] = await Promise.all([world.market(), seen ?? (sent ? world.verifyAi(sent, action) : null)]);
@@ -142,7 +142,7 @@ export async function checkTest(g: GuardRow, keyId: string, { action, reason, ai
   return answer(id, true, d, shown, action, failed ? null : account);
 }
 
-/** `seen`: jawaban AI yang dipanggil ORNIT sendiri. Tanpa itu, receipt wajib ada dan lolos. */
+/** `seen`: the answer of an AI that ORNIT called itself. Without it, a receipt is required and must pass. */
 export async function check(guard: GuardRow, keyId: string, input: Input, seen?: SeenAi) {
   await dailyRoom(guard.id, false);
 
@@ -151,7 +151,7 @@ export async function check(guard: GuardRow, keyId: string, input: Input, seen?:
   const live = ai.status !== 'failed' ? await world.sync(guard) : null;
 
   return tx(async (q) => {
-    // Kunci guard: dua check bersamaan tidak boleh sama-sama memakai sisa batas yang sama.
+    // Lock the guard: two checks at the same time must not both use the same remaining limit.
     await q('select id from guards where id = $1 for update', [guard.id]);
     const g = (await guardById(guard.id, q))!;
     if (g.stopped_at) throw new ApiError(410, 'guard_stopped', 'The owner stopped this guard.');
@@ -180,18 +180,18 @@ export async function check(guard: GuardRow, keyId: string, input: Input, seen?:
 }
 const EMPTY: Account = { equityUsd: 0, holdings: {}, prices: {}, dayLossPct: 0, tradesToday: 0, paymentsToday: 0, callsToday: 0, paidTodayUsd: 0 };
 
-// ---- persetujuan pemilik
-/** Permintaan yang lewat satu jam ditutup sebagai block. */
+// ---- owner approval
+/** Requests older than an hour are closed as block. */
 export const expire = (q: Query = query) => q(`update checks set decision = 'block', approval = 'expired', problem = 'not-approved', message = 'Nobody approved it within an hour.', decided_at = created_at + $1 * interval '1 millisecond'
   where approval = 'waiting' and created_at <= $2`, [APPROVAL_MS, new Date(Date.now() - APPROVAL_MS)]);
 const close = (q: Query, id: string, message: string) =>
   q("update checks set decision = 'block', approval = 'declined', problem = 'not-approved', message = $2, decided_at = now() where id = $1 and approval = 'waiting' returning id", [id, message]);
 const GONE = () => new ApiError(409, 'conflict', 'This request is no longer waiting.');
 
-/** Dipanggil saat guard dihentikan. */
+/** Called when a guard is stopped. */
 export const closeWaiting = (guardId: string) => query("update checks set decision = 'block', approval = 'declined', problem = 'not-approved', message = 'The owner stopped this guard.', decided_at = now() where guard_id = $1 and approval = 'waiting'", [guardId]);
 
-/** Jawaban pemilik. Saat disetujui, batas diperiksa sekali lagi terhadap saldo dan pemakaian sekarang. */
+/** The owner's answer. On approval, limits are checked once more against the current balance and usage. */
 export async function resolve(guard: GuardRow, checkId: string, approve: boolean): Promise<Pick<Decision, 'decision' | 'rules' | 'message'>> {
   await expire();
   const find = async (q: Query) => {
@@ -205,7 +205,7 @@ export async function resolve(guard: GuardRow, checkId: string, approve: boolean
     if (!(await close(query, checkId, message)).length) throw GONE();
     return { decision: 'block', rules: [], message };
   }
-  const live = await world.sync(guard); // chain tidak terbaca: permintaan tetap menunggu
+  const live = await world.sync(guard); // if the chain can't be read, the request keeps waiting
   return tx(async (q) => {
     await q('select id from guards where id = $1 for update', [guard.id]);
     const g = await guardById(guard.id, q);
@@ -225,7 +225,7 @@ export async function resolve(guard: GuardRow, checkId: string, approve: boolean
   });
 }
 
-/** Status satu check untuk agent yang menunggu. Izin yang sudah lewat atau terpakai tidak dijawab allow lagi. */
+/** The status of one check, for an agent that is waiting. An allow that ran out or was used is no longer answered with allow. */
 export async function checkStatus(g: GuardRow, checkId: string, test: boolean) {
   await expire();
   const [c] = await query('select c.*, exists (select 1 from actions x where x.check_id = c.id) as used from checks c where c.id = $1 and c.guard_id = $2 and c.test = $3', [checkId, g.id, test]);

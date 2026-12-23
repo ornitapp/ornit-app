@@ -1,4 +1,4 @@
-// Robinhood Chain (4663): harga, saldo, dan transaksi wallet.
+// Robinhood Chain (4663): prices, balances and wallet transactions.
 import { createPublicClient, erc20Abi, formatEther, formatUnits, http, parseAbiItem, type Address, type Hex } from 'viem';
 import type { Action } from '../engine.ts';
 import { Unavailable } from './errors.ts';
@@ -30,7 +30,7 @@ export type Token = { symbol: string; address: string; decimals: number; price: 
 export type Market = { bySymbol: Map<string, Token>; byAddress: Map<string, Token> };
 let market: { at: number; value: Market } | null = null;
 
-/** Harga tengah per token dari API resmi Robinhood, sudah disesuaikan dengan multiplier. */
+/** Mid price per token from Robinhood's official API, already adjusted for the multiplier. */
 export async function getMarket(): Promise<Market> {
   if (market && Date.now() - market.at < 15_000) return market.value;
   return onChain(async () => {
@@ -78,7 +78,7 @@ export const describe = (a: Action) =>
   : a.action === 'payment' ? `Pay ${amount(a.amount)} ${a.token}`
   : `Call ${a.contract.slice(0, 6)}…${a.contract.slice(-4)}`;
 
-/** Menentukan apa yang dilakukan satu transaksi terhadap wallet. null: bukan aksi. */
+/** Works out what one transaction did to the wallet. null: not an action. */
 export function classify(tx: RawTx, walletAddress: string, m: Market): Seen | null {
   const wallet = walletAddress.toLowerCase();
   if (!tx.ok) return null;
@@ -114,7 +114,7 @@ export function classify(tx: RawTx, walletAddress: string, m: Market): Seen | nu
     const [token, n] = out[0];
     return act({ action: 'payment', token: token.symbol, amount: -n, to: [...paid][0] }, -n * token.price);
   }
-  // Sisanya dikirim oleh wallet sendiri.
+  // Everything from here on was sent by the wallet itself.
   if (!target) return unread('Contract created');
   if (tx.input === '0x') return tx.valueEth > 0 ? unread(`${amount(tx.valueEth)} ETH sent`) : null;
   const selector = tx.input.slice(0, 10).toLowerCase();
@@ -133,17 +133,17 @@ async function pool<A, B>(items: A[], size: number, work: (item: A) => Promise<B
 
 export async function head() {
   return onChain(async () => {
-    // Dua blok di belakang ujung, agar semua node RPC sudah memilikinya.
+    // Two blocks behind the tip, so every RPC node already has it.
     const block = await client.getBlock({ blockNumber: (await client.getBlockNumber({ cacheTime: 0 })) - 2n });
     return { block: block.number, at: new Date(Number(block.timestamp) * 1000) };
   });
 }
 export const nonceAt = (wallet: string, blockNumber: bigint) => client.getTransactionCount({ address: wallet as Address, blockNumber });
 
-const SPAN = 30_000n; // batas rentang log RPC publik
+const SPAN = 30_000n; // log range limit of the public RPC
 const MAX_SEARCH = 40;
 
-/** Semua transaksi wallet di (fromBlock, toBlock], urut waktu. */
+/** Every wallet transaction in (fromBlock, toBlock], in time order. */
 export async function observe(wallet: string, fromBlock: bigint, fromNonce: number, toBlock: bigint, m: Market) {
   return onChain(async () => {
     const address = [...m.byAddress.keys()] as Address[];
@@ -154,7 +154,7 @@ export async function observe(wallet: string, fromBlock: bigint, fromNonce: numb
       pool(spans.flatMap(([a, b]) => [{ a, b, args: { from: wallet as Address } }, { a, b, args: { to: wallet as Address } }]), 6,
         ({ a, b, args }) => client.getLogs({ address, event: TRANSFER, args, fromBlock: a, toBlock: b })),
     ]);
-    // Transfer bernilai nol bisa dibuat siapa saja atas nama wallet ini, jadi diabaikan.
+    // Anyone can create a zero-value transfer in this wallet's name, so those are ignored.
     const hashes = new Set<Hex>(logs.flat().filter((l) => l.args.value).map((l) => l.transactionHash));
     const times = new Map<bigint, Promise<Date>>();
     const timeOf = (n: bigint) => {
@@ -171,7 +171,7 @@ export async function observe(wallet: string, fromBlock: bigint, fromNonce: numb
     };
     const found = await pool([...hashes], 6, load);
 
-    // Nonce menghitung setiap transaksi yang dikirim wallet. Yang belum ditemukan lewat log dicari per blok.
+    // The nonce counts every transaction the wallet sent. Any not found through logs are searched for block by block.
     const known = new Set(found.filter((f) => f.tx.from.toLowerCase() === wallet.toLowerCase()).map((f) => f.nonce));
     const missing: number[] = [];
     for (let n = fromNonce; n < toNonce; n++) if (!known.has(n)) missing.push(n);
@@ -181,7 +181,7 @@ export async function observe(wallet: string, fromBlock: bigint, fromNonce: numb
       try {
         while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if ((await nonceAt(wallet, mid)) > nonce) hi = mid; else lo = mid; }
       } catch (e) {
-        // RPC tanpa arsip menghapus state lama. Jujur saja: transaksi ini tidak terbaca.
+        // An RPC without an archive drops old state. Say so plainly: this transaction could not be read.
         if (!/state|archive|missing trie/i.test(`${(e as any).details ?? ''} ${(e as Error).message}`)) throw e;
         lost.push(nonce);
         return null;

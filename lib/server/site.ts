@@ -1,4 +1,4 @@
-// CA dan tautan yang diatur dari /admin, dan login adminnya.
+// Contract address and links set from /admin, and the admin sign-in.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies, headers } from 'next/headers.js';
 import { query, tx } from './db.ts';
@@ -7,7 +7,7 @@ import { ApiError } from './errors.ts';
 export type Site = { ca: string; x: string; github: string };
 const EMPTY: Site = { ca: '', x: '', github: '' };
 let last = EMPTY;
-/** Bila database tidak terbaca, nilai terakhir dipakai agar halaman tetap terbuka. Saat build, database tidak disentuh. */
+/** If the database can't be read, the last values are used so pages still open. The build never touches the database. */
 export async function getSite(): Promise<Site> {
   if (process.env.NEXT_PHASE === 'phase-production-build') return EMPTY;
   try {
@@ -39,9 +39,9 @@ export const saveSite = (s: Site) => tx(async (q) => {
 // ---- admin
 const COOKIE = 'ornit_admin';
 const HOURS = 12;
-const TRIES = 20; // per 15 menit, untuk semua pengunjung bersama
+const TRIES = 20; // per 15 minutes, shared by all visitors
 const digest = (s: string) => createHash('sha256').update(s).digest();
-// Password ikut di-hash: menggantinya langsung mengeluarkan semua sesi admin.
+// The password is part of the hash: changing it ends every admin session at once.
 const tokenHash = (token: string) => digest(`${token}.${process.env.ADMIN_PASSWORD}`).toString('hex');
 
 export async function adminEnter(password: unknown) {

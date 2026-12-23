@@ -10,6 +10,6 @@ export const updateSite = async (raw: Site) => attempt(async () => {
   if (!(await isAdmin())) throw new ApiError(401, 'unauthorized', 'You are signed out. Sign in again.');
   const site = parseSite(raw ?? {});
   await saveSite(site);
-  revalidatePath('/', 'layout'); // tautan ada di semua halaman
+  revalidatePath('/', 'layout'); // the links are on every page
   return { site };
 });

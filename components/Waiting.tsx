@@ -3,7 +3,7 @@ import { useState, useTransition } from 'react';
 import { answerCheck } from '@/app/app/actions';
 import type { WaitingRow } from '@/lib/server/views';
 
-/** Permintaan yang menunggu jawaban pemilik. */
+/** Requests waiting for the owner's answer. */
 export function Waiting({ rows }: { rows: WaitingRow[] }) {
   const [busy, go] = useTransition();
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);

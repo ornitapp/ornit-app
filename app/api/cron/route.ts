@@ -1,4 +1,4 @@
-// Dipanggil penjadwal setiap jam: membaca semua wallet yang dijaga.
+// Called by a scheduler every hour: reads every guarded wallet.
 import { flushQuietly, tidy } from '@/lib/server/alerts';
 import { sha256 } from '@/lib/server/auth';
 import { query } from '@/lib/server/db';
@@ -13,7 +13,7 @@ export const GET = (request: Request) => respond(async () => {
   if (!secret || sha256(request.headers.get('authorization') ?? '') !== sha256(`Bearer ${secret}`)) throw new ApiError(401, 'unauthorized', 'Wrong cron secret.');
   const guards = await query<GuardRow>(`${GUARD} where g.stopped_at is null order by g.read_at`);
   const failed: string[] = [];
-  // Satu per satu, agar RPC tidak menolak karena terlalu banyak permintaan.
+  // One at a time, so the RPC does not refuse too many requests.
   for (const g of guards) await sync(g).catch((e) => { console.error('sync', g.id, (e as Error).message); failed.push(g.id); });
   await expire();
   await flushQuietly();

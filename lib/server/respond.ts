@@ -1,6 +1,6 @@
 import { ApiError } from './errors.ts';
 
-/** Kesalahan selalu berbentuk { error: { code, message } } dan tidak pernah berarti "boleh". */
+/** Errors always look like { error: { code, message } } and never mean "allowed". */
 export async function respond(work: () => Promise<Response>): Promise<Response> {
   try { return await work(); } catch (e) {
     const known = e instanceof ApiError ? e

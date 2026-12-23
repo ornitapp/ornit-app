@@ -41,7 +41,7 @@ test('nothing is queued without a webhook or with the switch off', async () => {
   assert.match(secret!, /^whsec_/);
   await enqueue(query, g, 'check.blocked', 't', {});
   assert.equal((await alertsOf('ac')).deliveries.length, 0);
-  assert.equal(await saveAlerts('ac', URL_, { onBlock: true, onApproval: true, onAction: true }), null); // secret lama tetap dipakai dan tidak ditampilkan lagi
+  assert.equal(await saveAlerts('ac', URL_, { onBlock: true, onApproval: true, onAction: true }), null); // the old secret stays in use and is not shown again
   await query('update webhooks set secret = $1', ['whsec_known']);
 });
 test('sends once, signed, even when two flushes run together', async () => {

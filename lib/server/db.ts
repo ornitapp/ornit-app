@@ -1,4 +1,4 @@
-// Postgres lewat DATABASE_URL. Tanpa itu, pengembangan lokal memakai Postgres tertanam (PGlite) di .data/.
+// Postgres through DATABASE_URL. Without it, local development uses an embedded Postgres (PGlite) in .data/.
 import { SCHEMA } from './schema.ts';
 
 export type Row = Record<string, any>;
@@ -40,7 +40,7 @@ async function open(): Promise<Db> {
   };
 }
 
-// Disimpan di globalThis agar hot reload tidak membuka database dua kali.
+// Kept on globalThis so hot reload does not open the database twice.
 const slot = globalThis as unknown as { ornitDb?: Promise<Db> };
 const db = () => (slot.ornitDb ??= open().catch((e) => { slot.ornitDb = undefined; throw e; }));
 

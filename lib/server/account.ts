@@ -1,4 +1,4 @@
-// Pengaturan akun: sesi, salinan data, dan hapus akun.
+// Account settings: sessions, a copy of the data, and deleting the account.
 import { signedBy, useNonce } from './auth.ts';
 import { query } from './db.ts';
 import { ApiError } from './errors.ts';
@@ -13,7 +13,7 @@ export async function accountInfo(id: string) {
 }
 export const endSessions = (id: string) => query('delete from sessions where account_id = $1', [id]);
 
-// Tanpa rahasia: hash key, token sesi, dan signing secret tidak ikut.
+// No secrets: key hashes, session tokens and signing secrets are left out.
 const MINE = 'from guards g join versions v on v.id = g.version_id join agents a on a.id = v.agent_id';
 const TABLES: [string, string][] = [
   ['agents', 'select id, name, about, created_at from agents where account_id = $1 order by id'],
@@ -25,7 +25,7 @@ const TABLES: [string, string][] = [
   ['webhook', 'select url, on_block, on_approval, on_action, created_at from webhooks where account_id = $1'],
   ['alerts', 'select id, event, payload, status, attempts, delivered_at, created_at from deliveries where account_id = $1 order by created_at, id'],
 ];
-/** Satu berkas JSON, dibaca bertahap agar riwayat panjang tidak memenuhi memori. */
+/** One JSON file, read in steps so a long history does not fill the memory. */
 export async function* exportAll(account: { id: string; wallet: string }, batch = 500) {
   yield `{"exportedAt":${JSON.stringify(new Date())},"wallet":${JSON.stringify(account.wallet)}`;
   for (const [name, sql] of TABLES) {
@@ -42,7 +42,7 @@ export async function* exportAll(account: { id: string; wallet: string }, batch 
 
 export const deleteMessage = (wallet: string, nonce: string) =>
   `ORNIT delete account\nWallet: ${wallet}\nThis deletes my agents, keys, guards, records and badges for good.\nNonce: ${nonce}`;
-/** Butuh tanda tangan baru dari wallet pemilik; sesi browser saja tidak cukup. */
+/** Needs a new signature from the owner's wallet; a browser session is not enough. */
 export async function deleteAccount(account: { id: string; wallet: string }, message: string, signature: string) {
   const nonce = message.match(/\nNonce: ([0-9a-f]{32})$/)?.[1] ?? '';
   if (message !== deleteMessage(account.wallet, nonce)) throw new ApiError(422, 'invalid', 'The signed message is not the one shown here.');

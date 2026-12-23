@@ -17,7 +17,7 @@ const ICONS = {
   menu: ['.......', '#######', '.......', '#######', '.......', '#######', '.......'],
 } as const;
 
-/** build: piksel ikon tersusun satu per satu. */
+/** build: the icon's pixels are placed one by one. */
 export function Pix({ name, size = 21, build }: { name: keyof typeof ICONS; size?: number; build?: boolean }) {
   return (
     <svg className={build ? 'pix-build' : undefined} width={size} height={size} viewBox="0 0 7 7" fill="currentColor" aria-hidden="true" shapeRendering="geometricPrecision">

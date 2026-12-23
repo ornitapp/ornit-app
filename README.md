@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-f2a9c4?style=flat-square"></a>
   <img alt="Robinhood Chain" src="https://img.shields.io/badge/network-Robinhood%20Chain-f2a9c4?style=flat-square">
   <img alt="Next.js" src="https://img.shields.io/badge/app-Next.js%2016-160a10?style=flat-square&logo=nextdotjs">
   <img alt="TypeScript" src="https://img.shields.io/badge/code-TypeScript-160a10?style=flat-square&logo=typescript">
@@ -163,3 +164,9 @@ Nothing needs to be configured for local use. For a server, copy [`.env.example`
 - **Sign-in**: one signed message. It is free, moves nothing and approves nothing.
 
 ORNIT will never ask for a seed phrase or a private key.
+
+## License
+
+ORNIT is free software under the [GNU AGPL-3.0](LICENSE) or any later version: if you run a modified version as a
+service, you must offer its users the source code of your changes. The JavaScript package in [`sdk/`](sdk) is under
+the same license.

@@ -1,5 +1,5 @@
-// AI lewat OpenRouter. Tidak ada receipt bertanda tangan, jadi ORNIT sendiri yang memanggil model dan melihat jawabannya.
-// Key OpenRouter datang bersama permintaan agent dan tidak pernah disimpan atau dicatat.
+// AI through OpenRouter. There is no signed receipt, so ORNIT calls the model itself and sees the answer.
+// The OpenRouter key comes with the agent's request and is never stored or logged.
 import { createHash } from 'node:crypto';
 import { INSTRUCTIONS, OrnitError, readAction, type Message } from '../../sdk/src/index.ts';
 import type { Action } from '../engine.ts';
@@ -43,7 +43,7 @@ export async function askOpenRouter(q: Question, key: string, send: typeof fetch
   } catch { throw new Unavailable('ai_provider_unavailable', 'OpenRouter did not answer.'); }
   let body: any = null;
   try { body = JSON.parse(raw); } catch {}
-  // OpenRouter kadang mengirim kegagalan penyedia dengan status 200.
+  // OpenRouter sometimes sends a provider failure with status 200.
   const code = status === 200 ? Number(body?.error?.code ?? body?.choices?.[0]?.error?.code ?? 0) : status;
   if (code === 401 || code === 403) throw new ApiError(422, 'openrouter_refused', 'OpenRouter refused this key or model.');
   if (code === 402) throw new ApiError(422, 'openrouter_refused', 'The OpenRouter account has no credit left.');
