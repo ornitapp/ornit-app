@@ -1,0 +1,11 @@
+// Membangun SDK dan menaruh paketnya di public/sdk, supaya bisa dipasang dari situs ini.
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+const here = import.meta.dirname, root = join(here, '..'), out = join(root, 'public', 'sdk');
+rmSync(join(here, 'dist'), { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(here, 'tsconfig.json')], { stdio: 'inherit' });
+execFileSync('npm', ['pack', '--pack-destination', `"${out}"`, '--silent'], { cwd: here, stdio: 'inherit', shell: true });
+for (const f of ['test-key.mjs', 'agent.mjs']) copyFileSync(join(here, 'examples', f), join(out, f));
